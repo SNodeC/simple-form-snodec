@@ -1,4 +1,5 @@
 #include "api_router.h"
+#include <SemanticLog.h>
 #include <express/legacy/in/WebApp.h>
 #include <express/middleware/JsonMiddleware.h>
 #include <express/middleware/StaticMiddleware.h>
@@ -33,7 +34,10 @@ express::Router createApiRouter(database::mariadb::MariaDBClient &db) {
     req->getAttribute<nlohmann::json>(
         [&res](nlohmann::json &body) -> void {
           // Body is send by the client
-          VLOG(0) << "Client send the json: " << body.dump(4);
+          auto log = snode::semantic::appLog();
+          if (log.enabled(logger::LogLevel::Trace)) {
+            log.trace() << "Client sent the JSON: " << body.dump(4);
+          }
           res->send(json{{"success", "Request was successful"}}.dump(4));
         },
         [&res]([[maybe_unused]] const std::string &key) -> void {
@@ -288,12 +292,12 @@ express::Router createApiRouter(database::mariadb::MariaDBClient &db) {
                             // Check password
                             if (dbPasswordHash ==
                                 hashSha1(dbPasswordSalt + bodyPassword)) {
-                              VLOG(0) << "Sending successful login";
+                              snode::semantic::appLog().debug() << "Sending successful login";
                               res->status(200).send(
                                   json{{"success", "Successfully logged in"}}
                                       .dump(4));
                             } else {
-                              VLOG(0) << "Sending invalid password error";
+                              snode::semantic::appLog().debug() << "Sending invalid password error";
                               res->status(401).send(
                                   json{{"error", "Invalid password"}}.dump(4));
                             }
@@ -304,7 +308,7 @@ express::Router createApiRouter(database::mariadb::MariaDBClient &db) {
                           handleDbError(res, errorString, errorNumber);
                         });
                   } else {
-                    VLOG(0) << "No user exists with the email '"
+                    snode::semantic::appLog().debug() << "No user exists with the email '"
                             << body["email"] << "'";
                     res->status(404).send(
                         json{{"error", "Email does not exist"}}.dump(4));
@@ -340,7 +344,7 @@ express::Router createApiRouter(database::mariadb::MariaDBClient &db) {
                  {"user", {{"uuid", row[4]}, {"username", row[5]}}}});
 
           } else {
-            VLOG(0) << "Topic not found";
+            snode::semantic::appLog().debug() << "Topic not found";
             res->status(401).send(json{{"error", "Topic not found"}}.dump(4));
           }
           db.query(
@@ -398,7 +402,7 @@ express::Router createApiRouter(database::mariadb::MariaDBClient &db) {
                  {"user", {{"uuid", row[6]}, {"username", row[7]}}}});
 
           } else {
-            VLOG(0) << "Thread not found";
+            snode::semantic::appLog().debug() << "Thread not found";
             res->status(401).send(json{{"error", "Thread not found"}}.dump(4));
           }
           db.query(
@@ -443,6 +447,6 @@ std::string hashSha1(const std::string &str) {
 
 void handleDbError(const std::shared_ptr<express::Response> &res,
                    const std::string &errorString, unsigned int errorNumber) {
-  VLOG(0) << "Database error: " << errorString << " : " << errorNumber;
+  snode::semantic::appLog().error() << "Database error: " << errorString << " : " << errorNumber;
   res->sendStatus(500);
 }

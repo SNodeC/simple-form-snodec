@@ -1,4 +1,5 @@
 #include "api_router.h"
+#include <SemanticLog.h>
 #include <database/mariadb/MariaDBClient.h>
 #include <express/legacy/in/WebApp.h>
 #include <express/middleware/JsonMiddleware.h>
@@ -29,17 +30,17 @@ nlohmann::json parseConfigFile(const string &filePath) {
 int main(int argc, char *argv[]) {
   json config;
   if (argc != 2) {
-    VLOG(0) << "Missing argument 'path to config.json'";
+    snode::semantic::appLog().error() << "Missing argument 'path to config.json'";
     return -1;
   }
   try {
     config = parseConfigFile(argv[1]);
-    VLOG(0) << "Successfully parsed configuration '" << argv[1] << "'";
+    snode::semantic::appLog().info() << "Successfully parsed configuration '" << argv[1] << "'";
   } catch (const invalid_argument &ex) {
-    VLOG(0) << ex.what();
+    snode::semantic::appLog().error() << ex.what();
     return -1;
   } catch (nlohmann::detail::parse_error &ex) {
-    VLOG(0) << ex.what();
+    snode::semantic::appLog().error() << ex.what();
     return -1;
   }
 
@@ -71,12 +72,13 @@ int main(int argc, char *argv[]) {
 
   app.listen(8080,
              [](const express::legacy::in::WebApp::SocketAddress socketAddress,
-                int err) {
+               int err) {
                if (err != 0) {
-                 VLOG(0) << "Failed to listen on port " << 8080;
+                 snode::semantic::sysError(snode::semantic::appLog(), logger::LogLevel::Error, err)
+                     << "Failed to listen on port " << 8080;
                } else {
-                 VLOG(0) << "simple-form-rest-server is listening on "
-                         << socketAddress.toString();
+                 snode::semantic::appLog().info()
+                     << "simple-form-rest-server is listening on " << socketAddress.toString();
                }
              });
 
